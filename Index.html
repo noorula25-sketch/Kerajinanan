@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MPI - Kriya Tempurung Kelapa & Kewirausahaan Kelas 8</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans untuk visual premium -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #fcfbf7;
+        }
+        .wood-gradient {
+            background: linear-gradient(135deg, #78350f 0%, #451a03 100%);
+        }
+        .coconut-gradient {
+            background: linear-gradient(135deg, #059669 0%, #064e3b 100%);
+        }
+        .leaf-pattern {
+            background-color: #fdfbf7;
+            background-image: radial-gradient(#e5d5c5 1px, transparent 1px), radial-gradient(#e5d5c5 1px, #fdfbf7 1px);
+            background-size: 32px 32px;
+            background-position: 0 0, 16px 16px;
+        }
+        /* Custom scrollbar for interactive panels */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1ebd9;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #b45309;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #78350f;
+        }
+        /* Shake animation for errors */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.2s ease-in-out 0s 2;
+        }
+    </style>
+</head>
+<body class="leaf-pattern min-h-screen text-slate-800 flex flex-col justify-between overflow-x-hidden select-none">
+
+    <script>
+        // Web Audio API Synthesizer for high-fidelity interactive audio feedback (No external asset dependency)
+        const AudioSynth = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            },
+            playTone(freq, type, duration, delay = 0) {
+                this.init();
+                setTimeout(() => {
+                    try {
+                        let osc = this.ctx.createOscillator();
+                        let gain = this.ctx.createGain();
+                        osc.type = type;
+                        osc.frequency.value = freq;
+                        
+                        gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                        
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        
+                        osc.start();
+                        osc.stop(this.ctx.currentTime + duration);
+                    } catch (e) { console.log("Audio play blocked/failed", e); }
+                }, delay);
+            },
+            playClick() {
+                this.playTone(550, 'sine', 0.1);
+            },
+            playSuccess() {
+                this.playTone(523.25, 'sine', 0.12); // C5
+                this.playTone(659.25, 'sine', 0.12, 80); // E5
+                this.playTone(783.99, 'sine', 0.25, 160); // G5
+            },
+            playError() {
+                this.playTone(200, 'sawtooth', 0.15); // A3
+                this.playTone(160, 'sawtooth', 0.2, 70);
+            },
+            playUnlock() {
+                this.playTone(392, 'triangle', 0.1); // G4
+                this.playTone(523.25, 'triangle', 0.1, 80); // C5
+                this.playTone(659.25, 'triangle', 0.1, 160); // E5
+                this.playTone(880, 'triangle', 0.35, 240); // A5
+            }
+        };
+
+        // Game State Engine
+        let state = {
+            playerName: "Siswa Hebat",
+            playerSchool: "SMP Negeri Jaya",
+            playerAvatar: "🥥",
+            currentScreen: "welcome", // welcome, dashboard, tujuan, materi, petualangan, sumatif, hots
+            progress: {
+                lvl1: { mudah: false, sedang: false, sulit: false },
+                lvl2: { mudah: false, sedang: false, sulit: false },
+                lvl3: { mudah: false, sedang: false, sulit: false }
+            },
+            hotsAnswers: {
+                ans1: "",
+                ans2: ""
+            },
+            projectData: {
+                namaKriya: "",
+                alatBahan: "",
+                langkah: "",
+                pemasaran: ""
+            }
+        };
+
+        // Save & Load state to local storage
+        function saveToStorage() {
+            localStorage.setItem('mpi_coconut_v2_state', JSON.stringify(state));
+        }
+
+        function loadFromStorage() {
+            const saved = localStorage.getItem('mpi_coconut_v2_state');
+            if (saved) {
+                try {
+                    state = JSON.parse(saved);
+                } catch(e) { console.error("Error loading save", e); }
+            }
+        }
+        loadFromStorage();
+    </script>
+
+    <!-- Global Header -->
+    <header id="global-header" class="hidden bg-white/95 backdrop-blur shadow-md px-6 py-4 border-b-4 border-amber-900 flex-wrap gap-4 items-center justify-between sticky top-0 z-40 transition-all">
+        <div class="flex items-center gap-4">
+            <span id="header-avatar" class="text-3xl p-2 bg-amber-100 rounded-full shadow-inner border border-amber-300">🥥</span>
+            <div>
+                <h2 id="header-player-name" class="font-bold text-lg text-amber-950 leading-tight">Halo, Wirausahawan Muda!</h2>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span id="header-player-school" class="text-xs text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full font-semibold">SMP Kriya Nusantara</span>
+                    <span class="text-xs text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full font-bold">Kelas VIII SMP</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <!-- Global Progress Tracker -->
+            <div class="flex flex-col items-end hidden md:flex">
+                <span class="text-xs font-bold text-emerald-900 mb-1 flex items-center gap-1">
+                    <i class="fa-solid fa-trophy text-amber-500 animate-bounce"></i> PROGRES PETUALANGAN: <span id="progress-percent">0%</span>
+                </span>
+                <div class="w-48 bg-emerald-100 rounded-full h-3 border border-emerald-300 overflow-hidden">
+                    <div id="progress-bar-fill" class="bg-gradient-to-r from-emerald-500 to-emerald-700 h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Fullscreen & Controls -->
+            <div class="flex gap-2">
+                <button onclick="toggleFullscreen()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold p-3 rounded-xl shadow-md transition transform active:scale-95 flex items-center justify-center" title="Layar Penuh (Fullscreen)">
+                    <i id="fs-icon" class="fa-solid fa-expand text-base"></i>
+                </button>
+                <button onclick="AudioSynth.playClick(); changeScreen('dashboard')" class="bg-amber-800 hover:bg-amber-900 text-white font-bold py-2.5 px-4 rounded-xl flex items-center gap-2 shadow-md transition transform active:scale-95 text-sm">
+                    <i class="fa-solid fa-house"></i> Menu Utama
+                </button>
+                <button onclick="resetProgress()" class="bg-red-100 hover:bg-red-200 text-red-700 font-bold py-2.5 px-3 rounded-xl shadow border border-red-300 transition transform active:scale-95 text-xs" title="Reset Progres">
+                    <i class="fa-solid fa-rotate-left"></i> Reset
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Custom Toast Message System -->
+    <div id="custom-toast" class="fixed top-24 left-1/2 transform -translate-x-1/2 bg-slate-900 text-white px-6 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 z-50 pointer-events-none opacity-0 transition-all duration-300">
+        <span id="toast-icon">💡</span>
+        <span id="toast-message" class="font-bold text-sm md:text-base">Pesan sistem!</span>
+    </div>
+
+    <!-- MAIN APP WRAPPER -->
+    <main class="flex-grow container mx-auto px-4 py-6 flex flex-col justify-center items-center">
+
+        <!-- SCREEN 1: WELCOME SCREEN (IBU ULA INTRO & MOTIVATION) -->
+        <section id="screen-welcome" class="w-full max-w-4xl bg-white rounded-3xl shadow-2xl border-4 border-amber-900 overflow-hidden flex flex-col md:flex-row transition-all">
+            <!-- Mascot Visual & Speech Bubble Area -->
+            <div class="md:w-5/12 wood-gradient p-8 text-white flex flex-col justify-between items-center relative text-center">
+                <div class="absolute inset-0 opacity-10 bg-cover bg-center" style="background-image: url('https://placehold.co/600x400/78350f/FFFFFF?text=Motif+Kayu');"></div>
+                <div class="relative z-10 w-full flex flex-col items-center">
+                    <div class="bg-amber-800 border border-amber-600 text-amber-200 text-xs uppercase px-3 py-1 rounded-full font-extrabold tracking-wider mb-4 shadow">
+                        Mascot Guru Prakarya
+                    </div>
+                    <!-- Ibu Ula Character Vector Render -->
+                    <div class="w-32 h-32 rounded-full bg-emerald-50 border-4 border-white shadow-xl relative overflow-hidden flex items-center justify-center text-6xl">
+                        👩‍🏫
+                    </div>
+                    <h3 class="font-extrabold text-2xl mt-4 text-emerald-300">Ibu Ula</h3>
+                    <p class="text-xs text-emerald-100 italic">Pakar Kriya & Kewirausahaan Kreatif</p>
+                </div>
+
+                <!-- Speech Bubble -->
+                <div class="relative z-10 bg-amber-50 text-slate-800 p-4 rounded-2xl shadow-lg border-2 border-amber-400 text-sm font-medium mt-6 leading-relaxed text-left">
+                    <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-8 border-l-transparent border-r-8 border-r-transparent border-b-8 border-b-amber-50"></div>
+                    "Halo para inovator muda Kelas VIII! Selamat datang di MPI Kriya Tempurung Kelapa. Tahukah kalian bahwa limbah keras alam di sekitar kita memiliki nilai ekonomi yang luar biasa jika diolah dengan jiwa kewirausahaan dan kreativitas yang tinggi? Yuk, kita berpetualang dan kembangkan karya terbaikmu!"
+                </div>
+            </div>
+
+            <!-- Profile & Setup Configuration -->
+            <div class="md:w-7/12 p-8 flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <h1 class="font-extrabold text-2xl md:text-3xl text-amber-950">Petualangan Kriya Hijau</h1>
+                            <p class="text-xs md:text-sm text-slate-600 font-semibold">Media Pembelajaran Interaktif Kerajinan Bahan Keras</p>
+                        </div>
+                        <button onclick="toggleFullscreen()" class="bg-indigo-100 text-indigo-700 hover:bg-indigo-200 font-bold p-2.5 rounded-xl shadow border border-indigo-200 transition" title="Layar Penuh">
+                            <i class="fa-solid fa-expand"></i> Layar Penuh
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-4 bg-amber-50/50 p-5 rounded-2xl border border-amber-200/60 mt-4">
+                        <!-- Name input -->
+                        <div>
+                            <label class="block text-xs font-bold text-amber-950 mb-1.5">
+                                <i class="fa-solid fa-user-pen mr-1"></i> Tulis Nama Lengkap Siswa:
+                            </label>
+                            <input type="text" id="input-player-name" class="w-full bg-white border-2 border-amber-300 rounded-xl px-4 py-2.5 text-base font-bold text-amber-950 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 transition" placeholder="Contoh: Rian Hardiansyah">
+                        </div>
+
+                        <!-- School Origin Input -->
+                        <div>
+                            <label class="block text-xs font-bold text-amber-950 mb-1.5">
+                                <i class="fa-solid fa-school mr-1"></i> Asal Sekolah / Madrasah:
+                            </label>
+                            <input type="text" id="input-player-school" class="w-full bg-white border-2 border-amber-300 rounded-xl px-4 py-2.5 text-base font-bold text-amber-950 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 transition" placeholder="Contoh: SMP Negeri 1 Jakarta">
+                        </div>
+
+                        <!-- Avatar Selection -->
+                        <div>
+                            <label class="block text-xs font-bold text-amber-950 mb-2">
+                                <i class="fa-solid fa-user-astronaut mr-1"></i> Pilih Karakter Profil Belajar:
+                            </label>
+                            <div class="grid grid-cols-4 gap-3">
+                                <button type="button" onclick="selectAvatar(this, '🥥')" class="avatar-option border-2 border-amber-500 bg-amber-100/80 hover:bg-amber-100 p-3 rounded-xl text-2xl shadow-sm transition transform scale-105">🥥</button>
+                                <button type="button" onclick="selectAvatar(this, '🛠️')" class="avatar-option border-2 border-transparent bg-white hover:bg-amber-50 p-3 rounded-xl text-2xl shadow-sm transition">🛠️</button>
+                                <button type="button" onclick="selectAvatar(this, '💡')" class="avatar-option border-2 border-transparent bg-white hover:bg-amber-50 p-3 rounded-xl text-2xl shadow-sm transition">💡</button>
+                                <button type="button" onclick="selectAvatar(this, '🌱')" class="avatar-option border-2 border-transparent bg-white hover:bg-amber-50 p-3 rounded-xl text-2xl shadow-sm transition">🌱</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Big Touch-Ready Action Button -->
+                <div class="mt-6">
+                    <button onclick="startGame()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-lg py-3.5 px-6 rounded-2xl shadow-xl transition transform active:scale-95 flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-circle-play text-xl"></i> MASUK ADVENTURE KRIYA
+                    </button>
+                    <p class="text-center text-[10px] text-slate-500 mt-2 font-medium">Sangat optimal untuk Layar Papan Tulis Digital / Interactive Flat Panel</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCREEN 2: MAIN MENU DASHBOARD -->
+        <section id="screen-dashboard" class="w-full max-w-5xl hidden transition-all">
+            <div class="bg-amber-950 text-white p-6 rounded-3xl shadow-lg mb-6 flex flex-col md:flex-row items-center justify-between gap-4 border-b-8 border-amber-900">
+                <div>
+                    <span class="text-[10px] uppercase font-extrabold tracking-widest bg-amber-900 text-amber-200 px-3 py-1 rounded-full border border-amber-800">MULTIMEDIA INTERAKTIF PRAKARYA</span>
+                    <h1 class="font-extrabold text-2xl md:text-3xl mt-1.5">Kriya Tempurung Kelapa & Kewirausahaan</h1>
+                </div>
+                <div class="bg-amber-900/50 px-4 py-2.5 rounded-xl border border-amber-800/60 flex items-center gap-3">
+                    <span class="text-3xl" id="dashboard-user-avatar">🥥</span>
+                    <div>
+                        <p class="text-[10px] text-amber-200 font-bold">Inovator Kelas VIII:</p>
+                        <h4 class="font-extrabold text-sm text-white" id="dashboard-user-name">Siswa Hebat</h4>
+                        <span class="text-[10px] text-stone-300 block italic font-medium" id="dashboard-user-school">SMP Negeri 1</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grid of 5 Modules -->
+            <div class="grid grid-cols-1 md:grid-cols-6 gap-6">
+                
+                <!-- CARD 1: TUJUAN & PANDUAN (Span 2) -->
+                <button onclick="AudioSynth.playClick(); changeScreen('tujuan')" class="md:col-span-2 group text-left bg-white p-6 rounded-2xl border-4 border-sky-600 shadow-md hover:shadow-xl transition transform hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between h-56">
+                    <div class="absolute -right-8 -bottom-8 text-sky-100 group-hover:scale-110 transition duration-300 text-9xl font-bold opacity-30">
+                        <i class="fa-solid fa-circle-info"></i>
+                    </div>
+                    <div>
+                        <div class="w-12 h-12 bg-sky-100 rounded-xl flex items-center justify-center text-sky-600 text-xl border border-sky-300 mb-4 shadow-inner">
+                            <i class="fa-solid fa-bullseye"></i>
+                        </div>
+                        <h3 class="font-extrabold text-lg text-slate-900 group-hover:text-sky-700 transition">1. Tujuan & Panduan</h3>
+                        <p class="text-xs text-slate-600 mt-2 leading-relaxed">Pahami tujuan kriya bahan keras alam dan arahan pengoperasian papan interaktif untuk kelompok belajar.</p>
+                    </div>
+                    <span class="text-xs font-bold text-sky-600 flex items-center gap-1 group-hover:gap-2 transition-all">
+                        Buka Panduan <i class="fa-solid fa-arrow-right"></i>
+                    </span>
+                </button>
+
+                <!-- CARD 2: RANGKUMAN MATERI (Span 2) -->
+                <button onclick="AudioSynth.playClick(); changeScreen('materi')" class="md:col-span-2 group text-left bg-white p-6 rounded-2xl border-4 border-amber-800 shadow-md hover:shadow-xl transition transform hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between h-56">
+                    <div class="absolute -right-8 -bottom-8 text-amber-100 group-hover:scale-110 transition duration-300 text-9xl font-bold opacity-30">
+                        <i class="fa-solid fa-cubes"></i>
+                    </div>
+                    <div>
+                        <div class="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center text-amber-800 text-xl border border-amber-300 mb-4 shadow-inner">
+                            <i class="fa-solid fa-book"></i>
+                        </div>
+                        <h3 class="font-extrabold text-lg text-slate-900 group-hover:text-amber-800 transition">2. Rangkuman Materi</h3>
+                        <p class="text-xs text-slate-600 mt-2 leading-relaxed">Pelajari karakteristik tempurung kelapa, peralatan kerja kriya, teknik pemotongan, keselamatan, & kewirausahaan kriya.</p>
+                    </div>
+                    <span class="text-xs font-bold text-amber-800 flex items-center gap-1 group-hover:gap-2 transition-all">
+                        Masuk Ruang Belajar <i class="fa-solid fa-arrow-right"></i>
+                    </span>
+                </button>
+
+                <!-- CARD 3: ADVENTURE GAME MAP (Span 2) -->
+                <button onclick="AudioSynth.playClick(); changeScreen('petualangan')" class="md:col-span-2 group text-left bg-emerald-50 p-6 rounded-2xl border-4 border-emerald-600 shadow-lg hover:shadow-2xl transition transform hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between h-56">
+                    <div class="absolute -right-8 -bottom-8 text-emerald-200/40 group-hover:scale-110 transition duration-300 text-9xl font-bold opacity-30">
+                        <i class="fa-solid fa-compass"></i>
+                    </div>
+                    <div>
+                        <div class="w-12 h-12 bg-emerald-600 rounded-xl flex items-center justify-center text-white text-xl border border-emerald-700 mb-4 shadow-md animate-pulse">
+                            <i class="fa-solid fa-map-location-dot"></i>
+                        </div>
+                        <h3 class="font-extrabold text-lg text-emerald-950 group-hover:text-emerald-800 transition">3. Ayo Berpetualang!</h3>
+                        <p class="text-xs text-emerald-800 mt-2 leading-relaxed">Selesaikan 3 Level Game Interaktif (9 Tantangan) dari Mudah ke Sulit untuk membuka petualangan penuh.</p>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-emerald-700 flex items-center gap-1 group-hover:gap-2 transition-all">
+                            Mulai Bermain <i class="fa-solid fa-gamepad"></i>
+                        </span>
+                        <span id="badge-game-progress" class="text-[10px] bg-emerald-600 text-white px-2.5 py-0.5 rounded-full font-bold">0/9 Sukses</span>
+                    </div>
+                </button>
+
+                <!-- CARD 4: ASESMEN SUMATIF PROYEK (Span 3) -->
+                <button onclick="AudioSynth.playClick(); changeScreen('sumatif')" class="md:col-span-3 group text-left bg-white p-6 rounded-2xl border-4 border-indigo-600 shadow-md hover:shadow-xl transition transform hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between h-56">
+                    <div class="absolute -right-8 -bottom-8 text-indigo-100 group-hover:scale-110 transition duration-300 text-9xl font-bold opacity-30">
+                        <i class="fa-solid fa-diagram-project"></i>
+                    </div>
+                    <div>
+                        <div class="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center text-indigo-700 text-xl border border-indigo-300 mb-4 shadow-inner">
+                            <i class="fa-solid fa-clipboard-check"></i>
+                        </div>
+                        <h3 class="font-extrabold text-lg text-slate-900 group-hover:text-indigo-800 transition">4. Asesmen Sumatif Proyek</h3>
+                        <p class="text-xs text-slate-600 mt-2 leading-relaxed">Susun laporan rancangan kriya fungsional, langkah kerja manufaktur, dan analisis biaya usaha mandiri secara interaktif.</p>
+                    </div>
+                    <span class="text-xs font-bold text-indigo-700 flex items-center gap-1 group-hover:gap-2 transition-all">
+                        Rancang Lembar Proyek <i class="fa-solid fa-arrow-right"></i>
+                    </span>
+                </button>
+
+                <!-- CARD 5: TANTANGAN SOAL HOTS (Span 3) -->
+                <button onclick="AudioSynth.playClick(); changeScreen('hots')" class="md:col-span-3 group text-left bg-white p-6 rounded-2xl border-4 border-rose-600 shadow-md hover:shadow-xl transition transform hover:-translate-y-1 relative overflow-hidden flex flex-col justify-between h-56">
+                    <div class="absolute -right-8 -bottom-8 text-rose-100 group-hover:scale-110 transition duration-300 text-9xl font-bold opacity-30">
+                        <i class="fa-solid fa-lightbulb"></i>
+                    </div>
+                    <div>
+                        <div class="w-12 h-12 bg-rose-100 rounded-xl flex items-center justify-center text-rose-600 text-xl border border-rose-300 mb-4 shadow-inner">
+                            <i class="fa-solid fa-brain"></i>
+                        </div>
+                        <h3 class="font-extrabold text-lg text-slate-900 group-hover:text-rose-800 transition">5. Tantangan Soal HOTS</h3>
+                        <p class="text-xs text-slate-600 mt-2 leading-relaxed">Uji daya berpikir kritis dan analisis solusi Anda terhadap studi kasus inovasi wirausaha di era modern.</p>
+                    </div>
+                    <span class="text-xs font-bold text-rose-600 flex items-center gap-1 group-hover:gap-2 transition-all">
+                        Mulai Analisis Kasus <i class="fa-solid fa-arrow-right"></i>
+                    </span>
+                </button>
+
+            </div>
+        </section>
+
+        <!-- SCREEN 3: TUJUAN DAN PANDUAN PENGGUNAAN -->
+        <section id="screen-tujuan" class="w-full max-w-4xl bg-white p-8 rounded-3xl shadow-xl border-4 border-sky-600 hidden transition-all">
+            <div class="flex items-center gap-4 border-b-2 border-sky-100 pb-4 mb-6">
+                <div class="w-12 h-12 bg-sky-100 rounded-xl flex items-center justify-center text-sky-600 text-2xl">
+                    <i class="fa-solid fa-bullseye"></i>
+                </div>
+                <div>
+                    <h2 class="font-extrabold text-2xl text-sky-950">Tujuan Pembelajaran & Panduan</h2>
+                    <p class="text-xs text-slate-500">Integrasi Materi Prakarya (Kriya) & Kewirausahaan Mandiri</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Tujuan Pembelajaran -->
+                <div class="bg-sky-50/50 p-6 rounded-2xl border border-sky-100">
+                    <h3 class="font-extrabold text-lg text-sky-900 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-graduation-cap text-sky-600"></i> Tujuan Pembelajaran (TP)
+                    </h3>
+                    <ul class="space-y-4 text-xs md:text-sm text-slate-700 font-medium leading-relaxed">
+                        <li class="flex gap-2">
+                            <span class="text-sky-600 font-bold">1.</span>
+                            <span>Mendeskripsikan **karakteristik tempurung kelapa** sebagai salah satu jenis bahan keras alam berkualitas tinggi untuk karya fungsional.</span>
+                        </li>
+                        <li class="flex gap-2">
+                            <span class="text-sky-600 font-bold">2.</span>
+                            <span>Menentukan serta mempraktikkan penggunaan **alat kriya dan prosedur pembuatan** secara aman (keselamatan kerja terjamin).</span>
+                        </li>
+                        <li class="flex gap-2">
+                            <span class="text-sky-600 font-bold">3.</span>
+                            <span>Merancang **strategi kewirausahaan kreatif** berbasis pemanfaatan limbah lokal ramah lingkungan dengan kalkulasi ekonomi logis.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Panduan Penggunaan IFP -->
+                <div class="bg-amber-50/50 p-6 rounded-2xl border border-amber-200">
+                    <h3 class="font-extrabold text-lg text-amber-950 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-chalkboard-user text-amber-800"></i> Panduan Guru & Siswa di IFP
+                    </h3>
+                    <ul class="space-y-3 text-xs md:text-sm text-slate-700 leading-relaxed">
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-hand-pointer text-amber-700 mt-1"></i>
+                            <span><strong>Sentuh Layar:</strong> Semua tombol berukuran besar untuk mendukung operasi jari langsung tanpa kendala misklik di layar panel.</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-users text-amber-700 mt-1"></i>
+                            <span><strong>Belajar Kelompok:</strong> Selesaikan tantangan petualangan secara bergantian di depan kelas untuk membangun kolaborasi.</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <i class="fa-solid fa-music text-amber-700 mt-1"></i>
+                            <span><strong>Umpan Balik Suara:</strong> Suara notasi musikal akan memandu pengerjaan jawaban benar maupun salah.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-8 pt-6 border-t border-sky-100 flex justify-end">
+                <button onclick="AudioSynth.playClick(); changeScreen('dashboard')" class="bg-sky-600 hover:bg-sky-700 text-white font-extrabold py-3.5 px-8 rounded-xl shadow-lg transition transform active:scale-95 flex items-center gap-2">
+                    Masuk Menu Dashboard <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- SCREEN 4: RANGKUMAN MATERI KERIYAN TEMPURUNG KELAPA -->
+        <section id="screen-materi" class="w-full max-w-5xl bg-white p-6 md:p-8 rounded-3xl shadow-xl border-4 border-amber-900 hidden transition-all">
+            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b-2 border-amber-100 pb-4 mb-6">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center text-amber-800 text-2xl">
+                        <i class="fa-solid fa-book-open"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-extrabold text-2xl text-amber-950">Rangkuman Kriya Tempurung Kelapa</h2>
+                        <p class="text-xs text-slate-500">Karakteristik Bahan Keras Alam, Alat, Teknik, dan Bisnis</p>
+                    </div>
+                </div>
+
+                <!-- Tab Navigations -->
+                <div class="flex bg-stone-100 p-1.5 rounded-xl border border-stone-200 w-full md:w-auto">
+                    <button id="tab-karakter-btn" onclick="AudioSynth.playClick(); switchTab('karakter')" class="flex-1 md:flex-initial text-xs md:text-sm font-bold px-4 py-2.5 rounded-lg bg-amber-800 text-white shadow-md transition">
+                        Bahan & Karakter
+                    </button>
+                    <button id="tab-produksi-btn" onclick="AudioSynth.playClick(); switchTab('produksi')" class="flex-1 md:flex-initial text-xs md:text-sm font-bold px-4 py-2.5 rounded-lg text-slate-700 hover:text-amber-900 transition">
+                        Peralatan & Produksi
+                    </button>
+                    <button id="tab-usaha-btn" onclick="AudioSynth.playClick(); switchTab('usaha')" class="flex-1 md:flex-initial text-xs md:text-sm font-bold px-4 py-2.5 rounded-lg text-slate-700 hover:text-amber-900 transition">
+                        Pemasaran & Bisnis
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB 1: BAHAN & KARAKTER -->
+            <div id="content-karakter" class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-amber-50/50 p-6 rounded-2xl border border-amber-200">
+                        <h3 class="font-extrabold text-lg text-amber-950 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-seedling text-amber-700"></i> Mengenal Tempurung Kelapa (Cocos Nucifera)
+                        </h3>
+                        <p class="text-xs md:text-sm text-slate-700 leading-relaxed">
+                            Tempurung kelapa atau sering disebut **batok** digolongkan sebagai **Bahan Keras Alam**. Karakteristik utama yang menjadikannya material kriya berkualitas adalah:
+                        </p>
+                        <ul class="list-disc list-inside space-y-2 mt-3 text-xs md:text-sm text-slate-600 font-medium">
+                            <li><strong class="text-slate-800">Serat Kayu Padat:</strong> Memiliki tingkat kerapatan lignin yang tinggi, menjadikannya sangat keras dan kokoh.</li>
+                            <li><strong class="text-slate-800">Ketahanan Alami:</strong> Kedap air secara alami dan tidak mudah diserang oleh rayap jika dilapisi dengan benar.</li>
+                            <li><strong class="text-slate-800">Serat Estetis:</strong> Memiliki urat kayu gelap yang indah jika dipoles sampai bersih.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-white border-2 border-dashed border-amber-300 p-6 rounded-2xl flex flex-col justify-center items-center">
+                        <div class="text-6xl mb-3">🥥</div>
+                        <h4 class="font-extrabold text-base text-amber-950 text-center">Batok Kelapa Tua vs Batok Muda</h4>
+                        <p class="text-xs text-slate-600 text-center mt-2 leading-relaxed">
+                            Untuk kriya, pilih **kelapa tua** yang memiliki kulit kecokelatan kering, tempurung yang tebal, dan bersuara nyaring saat diketuk. Hindari kelapa muda karena teksturnya rapuh dan mudah mengerut saat kering.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: PERALATAN & PRODUKSI -->
+            <div id="content-produksi" class="hidden space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-stone-50 p-5 rounded-xl border border-stone-200 shadow-sm">
+                        <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center text-amber-800 font-bold mb-3">
+                            <i class="fa-solid fa-scissors"></i>
+                        </div>
+                        <h4 class="font-extrabold text-sm text-slate-900 mb-2">1. Pemotongan & Pembentukan</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Menggunakan **gergaji besi (hacksaw)** atau gergaji ukir manual untuk membelah tempurung sesuai pola dengan presisi tinggi tanpa merusak tepian serat.
+                        </p>
+                    </div>
+
+                    <div class="bg-stone-50 p-5 rounded-xl border border-stone-200 shadow-sm">
+                        <div class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center text-emerald-800 font-bold mb-3">
+                            <i class="fa-solid fa-brush"></i>
+                        </div>
+                        <h4 class="font-extrabold text-sm text-slate-900 mb-2">2. Penghalusan & Finishing</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Amplas kasar (grit 150) digunakan untuk membersihkan sisa serabut. Amplas halus (grit 400) dilanjutkan polesan minyak kelapa alami/beeswax untuk menghadirkan warna mengkilap ramah pangan (*food-grade*).
+                        </p>
+                    </div>
+
+                    <div class="bg-stone-50 p-5 rounded-xl border border-stone-200 shadow-sm">
+                        <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center text-indigo-800 font-bold mb-3">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <h4 class="font-extrabold text-sm text-slate-900 mb-2">3. Kesehatan & Keselamatan (K3)</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Wajib menggunakan **masker respirator/debu** dan kacamata pengaman. Serpihan debu amplas batok yang mikro sangat berbahaya bagi paru-paru jika terhirup.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: PEMASARAN & BISNIS -->
+            <div id="content-usaha" class="hidden space-y-6">
+                <div class="bg-emerald-50 border-l-4 border-emerald-700 p-5 rounded-r-2xl">
+                    <h3 class="font-extrabold text-emerald-950 text-base md:text-lg mb-2">Taktik Kewirausahaan Hijau (Green Entrepreneurship)</h3>
+                    <p class="text-xs md:text-sm text-slate-700 leading-relaxed">
+                        Mangkuk batok kelapa buatan pabrikan seringkali terancam oleh serbuan wadah plastik murah seharga Rp3.000. Untuk mengatasinya, wirausahawan muda wajib menggunakan strategi **Eco-friendly Premium Branding**:
+                    </p>
+                    <ul class="list-disc list-inside space-y-2 mt-3 text-xs md:text-sm text-emerald-900 font-medium">
+                        <li><strong>Nilai Ekologis:</strong> Menjual keunikan bahan alam yang terurai (*biodegradable*) 100%.</li>
+                        <li><strong>Estetika Penyajian:</strong> Membidik pangsa pasar kafe estetik, restoran sehat, dan hotel bertema alam.</li>
+                        <li><strong>Storytelling Packaging:</strong> Memberi label atau hangtag kertas daur ulang yang menjelaskan kisah penyelamatan lingkungan dari tumpukan limbah pertanian.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Navigation Controls -->
+            <div class="mt-8 pt-6 border-t border-amber-100 flex justify-between flex-wrap gap-4">
+                <button onclick="AudioSynth.playClick(); changeScreen('dashboard')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold py-3 px-6 rounded-xl shadow border transition transform active:scale-95 text-xs">
+                    <i class="fa-solid fa-arrow-left"></i> Kembali ke Menu Utama
+                </button>
+                <button onclick="AudioSynth.playClick(); changeScreen('petualangan')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 px-8 rounded-xl shadow-lg transition transform active:scale-95 flex items-center gap-2 text-sm">
+                    Mulai Mainkan Petualangannya! <i class="fa-solid fa-compass"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- SCREEN 5: AYO BERPETUALANG MAP & GAMEPLAY -->
+        <section id="screen-petualangan" class="w-full max-w-5xl bg-white p-6 md:p-8 rounded-3xl shadow-xl border-4 border-emerald-700 hidden transition-all">
+            <!-- Header Map -->
+            <div class="border-b-2 border-emerald-100 pb-4 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 bg-emerald-100 rounded-xl flex items-center justify-center text-emerald-600 text-2xl">
+                        <i class="fa-solid fa-compass-drafting"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-extrabold text-2xl text-emerald-950">Petualangan Wirausaha</h2>
+                        <p class="text-xs text-slate-500">Selesaikan seluruh rute tantangan secara bertahap tanpa melompati level.</p>
+                    </div>
+                </div>
+                <!-- Visual Progress Indicator -->
+                <div class="bg-emerald-50 px-4 py-2 rounded-2xl border border-emerald-200 flex items-center gap-2">
+                    <span class="text-xs font-bold text-emerald-950">Visual Progres:</span>
+                    <span id="map-progress-ratio" class="text-sm font-extrabold bg-emerald-600 text-white px-3 py-1 rounded-full">0 / 9 Sukses</span>
+                </div>
+            </div>
+
+            <!-- LEVEL GRID -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
+                
+                <!-- LEVEL 1 CARD -->
+                <div class="bg-amber-50/80 p-5 rounded-2xl border-2 border-amber-300 relative flex flex-col justify-between">
+                    <div class="mb-4">
+                        <span class="bg-amber-600 text-white text-[10px] uppercase font-bold px-2 py-1 rounded">LEVEL 1</span>
+                        <h4 class="font-extrabold text-base text-amber-950 mt-1.5">Eksplorasi Karakteristik</h4>
+                        <p class="text-xs text-slate-600 mt-1 leading-relaxed">Dasar-dasar klasifikasi bahan keras alam tempurung kelapa berkualitas tinggi.</p>
+                    </div>
+                    <div class="space-y-2 mt-4">
+                        <button id="btn-lvl1-mudah" onclick="openGameModal(1, 'mudah')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow transition text-xs flex justify-between items-center">
+                            <span>🟢 Tantangan 1: Mudah</span> <span id="chk-lvl1-mudah"><i class="fa-regular fa-circle-question text-base"></i></span>
+                        </button>
+                        <button id="btn-lvl1-sedang" onclick="openGameModal(1, 'sedang')" class="w-full bg-slate-300 text-slate-600 font-bold py-3 px-4 rounded-xl text-xs flex justify-between items-center cursor-not-allowed" disabled>
+                            <span>🟡 Tantangan 2: Sedang</span> <span id="chk-lvl1-sedang"><i class="fa-solid fa-lock text-base"></i></span>
+                        </button>
+                        <button id="btn-lvl1-sulit" onclick="openGameModal(1, 'sulit')" class="w-full bg-slate-300 text-slate-600 font-bold py-3 px-4 rounded-xl text-xs flex justify-between items-center cursor-not-allowed" disabled>
+                            <span>🔴 Tantangan 3: Sulit</span> <span id="chk-lvl1-sulit"><i class="fa-solid fa-lock text-base"></i></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- LEVEL 2 CARD -->
+                <div class="bg-orange-50/80 p-5 rounded-2xl border-2 border-orange-300 relative flex flex-col justify-between">
+                    <div class="mb-4">
+                        <span class="bg-orange-600 text-white text-[10px] uppercase font-bold px-2 py-1 rounded">LEVEL 2</span>
+                        <h4 class="font-extrabold text-base text-orange-950 mt-1.5">Teknik & Proses Produksi</h4>
+                        <p class="text-xs text-slate-600 mt-1 leading-relaxed">Pengenalan teknik pembelahan, pengamplasan halus, serta keamanan pengerjaan.</p>
+                    </div>
+                    <div class="space-y-2 mt-4">
+                        <button id="btn-lvl2-mudah" onclick="openGameModal(2, 'mudah')" class="w-full bg-slate-300 text-slate-600 font-bold py-3 px-4 rounded-xl text-xs flex justify-between items-center cursor-not-allowed" disabled>
+                            <span>🟢 Tantangan 1: Mudah</span> <span id="chk-lvl2-mudah"><i class="fa-solid fa-lock text-base"></i></span>
+                        </button>
+                        <button id="btn-lvl2-sedang" onclick="openGameModal(2, 'sedang')" class="w-full bg-slate-300 text-slate-600 font-bold py-3 px-4 rounded-xl text-xs flex justify-between items-center cursor-not-allowed" disabled>
+                            <span>🟡 Tantangan 2: Sedang</span> <span id="chk-lvl2-sedang"><i class="fa-solid fa-lock text-base"></i></span>
+                        </button>
+                        <button id="btn-lvl2-sulit" onclick="openGameModal(2, 'sulit')" class="w-full bg-slate-300 text-slate-600 font-bold py-3 px-4 rounded-xl text-xs flex justify-between items-center cursor-not-allowed" disabled>
+                            <span>🔴 Tantangan 3: Sulit</span> <span id="chk-lvl2-sulit"><i class="fa-solid fa-lock text-base"></i></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- LEVEL 3 CARD -->
+                <div class="bg-emerald-50/80 p-5 rounded-2xl border-2 border-emerald-300 relative flex flex-col justify-between">
+                    <div class="mb-4">
+                        <span class="bg-emerald-600 text-white text-[10px] uppercase font-bold px-2 py-1 rounded">LEVEL 3</span>
+                        <h4 class="font-extrabold text-base text-emerald-950 mt-1.5">Kalkulasi Usaha Hijau</h4>
+                        <p class="text-xs text-slate-600 mt-1 leading-relaxed">Evaluasi finansial, kalkulasi HPP produk kriya, serta inovasi promosi ramah lingkungan.</p>
+                    </div>
+                    <div class="space-y-2 mt-4">
+                        <button id="btn-lvl3-mudah" onclick="openGameModal(3, 'mudah')" class="w-full bg-slate-300 text-slate-600 font-bold py-3 px-4 rounded-xl text-xs flex justify-between items-center cursor-not-allowed" disabled>
+                            <span>🟢 Tantangan 1: Mudah</span> <span id="chk-lvl3-mudah"><i class="fa-solid fa-lock text-base"></i></span>
+                        </button>
+                        <button id="btn-lvl3-sedang" onclick="openGameModal(3, 'sedang')" class="w-full bg-slate-300 text-slate-600 font-bold py-3 px-4 rounded-xl text-xs flex justify-between items-center cursor-not-allowed" disabled>
+                            <span>🟡 Tantangan 2: Sedang</span> <span id="chk-lvl3-sedang"><i class="fa-solid fa-lock text-base"></i></span>
+                        </button>
+                        <button id="btn-lvl3-sulit" onclick="openGameModal(3, 'sulit')" class="w-full bg-slate-300 text-slate-600 font-bold py-3 px-4 rounded-xl text-xs flex justify-between items-center cursor-not-allowed" disabled>
+                            <span>🔴 Tantangan 3: Sulit</span> <span id="chk-lvl3-sulit"><i class="fa-solid fa-lock text-base"></i></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Congratulatory area -->
+            <div id="game-completed-card" class="hidden bg-gradient-to-r from-emerald-600 to-amber-800 text-white p-6 rounded-2xl shadow-xl mt-8 flex flex-col md:flex-row items-center justify-between gap-4 border-b-4 border-emerald-900 animate-bounce">
+                <div class="flex items-center gap-4">
+                    <span class="text-4xl">🏆</span>
+                    <div>
+                        <h4 class="font-extrabold text-lg">SELAMAT! Anda Menyelesaikan Semua Tantangan!</h4>
+                        <p class="text-xs text-amber-100">Pemahaman konsep kriya dan wirausaha Anda telah teruji di semua lini.</p>
+                    </div>
+                </div>
+                <button onclick="AudioSynth.playClick(); changeScreen('sumatif')" class="bg-white text-emerald-950 font-extrabold py-3 px-6 rounded-xl shadow-lg hover:bg-amber-100 transition transform active:scale-95 text-xs">
+                    Lanjut ke Asesmen Sumatif <i class="fa-solid fa-circle-arrow-right"></i>
+                </button>
+            </div>
+
+            <!-- Back Controls -->
+            <div class="mt-8 pt-4 border-t border-slate-100 flex justify-start">
+                <button onclick="AudioSynth.playClick(); changeScreen('dashboard')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold py-2.5 px-6 rounded-xl border shadow transition text-xs">
+                    <i class="fa-solid fa-circle-chevron-left mr-1"></i> Kembali ke Menu Utama
+                </button>
+            </div>
+        </section>
+
+        <!-- GAME CHALLENGE DIALOG MODAL (COMPILING RUNTIME CONTENT) -->
+        <div id="game-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-white w-full max-w-lg rounded-3xl border-4 border-emerald-800 shadow-2xl overflow-hidden flex flex-col justify-between max-h-[90vh]">
+                <!-- Modal Header -->
+                <div class="bg-emerald-900 text-white px-6 py-4 flex items-center justify-between">
+                    <div>
+                        <span id="modal-level-badge" class="text-[10px] bg-emerald-800 text-amber-200 font-extrabold px-2.5 py-0.5 rounded border border-emerald-700 uppercase tracking-widest">LEVEL 1 - MUDAH</span>
+                        <h3 id="modal-game-title" class="font-extrabold text-base md:text-lg mt-0.5">Judul Game</h3>
+                    </div>
+                    <button onclick="closeGameModal()" class="text-white hover:text-red-200 text-2xl font-bold p-1"><i class="fa-regular fa-circle-xmark"></i></button>
+                </div>
+
+                <!-- Modal Body (Dynamic Render) -->
+                <div id="modal-game-body" class="p-6 overflow-y-auto space-y-4">
+                    <!-- Dynamic interactive game elements -->
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="bg-slate-50 border-t border-slate-100 px-6 py-4 flex justify-between gap-2">
+                    <button onclick="closeGameModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs transition active:scale-95">Batal</button>
+                    <button id="modal-check-btn" onclick="checkAnswer()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2.5 px-6 rounded-xl text-xs shadow-md transition transform active:scale-95">Kunci Jawaban</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN 6: ASESMEN SUMATIF (PROYEK BELAJAR MANDIRI) -->
+        <section id="screen-sumatif" class="w-full max-w-4xl bg-white p-6 md:p-8 rounded-3xl shadow-xl border-4 border-indigo-700 hidden transition-all">
+            <div class="border-b-2 border-indigo-100 pb-4 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center text-indigo-700 text-2xl">
+                        <i class="fa-solid fa-clipboard-list"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-extrabold text-2xl text-indigo-950">Asesmen Sumatif Proyek</h2>
+                        <p class="text-xs text-slate-500">Lembar Perencanaan Usaha Kriya Mandiri Kreatif</p>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="copyProjectToClipboard()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-bold py-2 px-3 rounded-xl shadow-sm border border-indigo-300 transition text-xs">
+                        <i class="fa-regular fa-copy"></i> Salin Rencana Proyek
+                    </button>
+                </div>
+            </div>
+
+            <!-- Rubric Penilaian -->
+            <div class="bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100 mb-6 text-xs md:text-sm text-slate-700">
+                <h4 class="font-extrabold text-indigo-950 mb-1.5 flex items-center gap-1">🏆 Rubrik Penilaian Proyek Prakarya Kelas VIII:</h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-2 text-[11px] md:text-xs">
+                    <div class="bg-white p-3 rounded-xl shadow-sm border border-indigo-100">
+                        <strong class="text-indigo-900 block mb-0.5">1. Kualitas Finishing (35%)</strong> Permukaan halus berkilau food-grade menggunakan minyak kelapa/beeswax.
+                    </div>
+                    <div class="bg-white p-3 rounded-xl shadow-sm border border-indigo-100">
+                        <strong class="text-indigo-900 block mb-0.5">2. Keamanan K3 (30%)</strong> Kedisiplinan penggunaan respirator, pelindung mata, dan kerapian pengerjaan gergaji.
+                    </div>
+                    <div class="bg-white p-3 rounded-xl shadow-sm border border-indigo-100">
+                        <strong class="text-indigo-900 block mb-0.5">3. Kelayakan Pemasaran (35%)</strong> Kejelasan segmentasi target konsumen dan realisme kalkulasi harga pokok.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Planner Form -->
+            <div class="space-y-4">
+                <h3 class="font-extrabold text-base text-slate-900 border-b border-stone-200 pb-1 mb-3">📝 Lembar Perencanaan Proyek Siswa</h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nama Produk Kriya:</label>
+                        <input type="text" id="proj-name" oninput="updateProjectState()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-indigo-600 focus:bg-white" placeholder="Contoh: Mangkuk Salad Batok Kelapa Premium">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Daftar Alat Kriya & K3:</label>
+                        <input type="text" id="proj-tools" oninput="updateProjectState()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-indigo-600 focus:bg-white" placeholder="Contoh: Gergaji Coping, Amplas (150 & 400), Masker Respirator">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Rancangan Langkah Kerja (Prosedur Produksi):</label>
+                    <textarea id="proj-steps" rows="3" oninput="updateProjectState()" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm text-slate-800 focus:outline-none focus:border-indigo-600 focus:bg-white resize-none" placeholder="Uraikan minimal 3 langkah manufaktur aman dan rapi..."></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Rencana Segmentasi Pemasaran & Harga Jual:</label>
+                    <textarea id="proj-marketing" rows="2" oninput="updateProjectState()" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm text-slate-800 focus:outline-none focus:border-indigo-600 focus:bg-white resize-none" placeholder="Target pasar: Kafe estetik perkotaan. Perkiraan harga jual Rp 25.000..."></textarea>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="mt-8 pt-6 border-t border-indigo-100 flex justify-between flex-wrap gap-4">
+                <button onclick="AudioSynth.playClick(); changeScreen('dashboard')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold py-3 px-6 rounded-xl shadow border transition transform active:scale-95 text-xs">
+                    <i class="fa-solid fa-arrow-left"></i> Kembali ke Menu Utama
+                </button>
+                <button onclick="saveAndToastProject()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3.5 px-8 rounded-xl shadow-lg transition transform active:scale-95 text-xs">
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Draf Proyek Belajar
+                </button>
+            </div>
+        </section>
+
+        <!-- SCREEN 7: TANTANGAN SOAL HOTS (2 STORY-BASED QUESTIONS) -->
+        <section id="screen-hots" class="w-full max-w-4xl bg-white p-6 md:p-8 rounded-3xl shadow-xl border-4 border-rose-600 hidden transition-all">
+            <div class="border-b-2 border-rose-100 pb-4 mb-6 flex items-center gap-4">
+                <div class="w-12 h-12 bg-rose-100 rounded-xl flex items-center justify-center text-rose-600 text-2xl">
+                    <i class="fa-solid fa-brain"></i>
+                </div>
+                <div>
+                    <h2 class="font-extrabold text-2xl text-rose-950">Tantangan Studi Kasus HOTS</h2>
+                    <p class="text-xs text-slate-500">Uji Daya Berpikir Kritis Analisis Kewirausahaan Kreatif</p>
+                </div>
+            </div>
+
+            <div class="space-y-6">
+                <!-- STORY 1 -->
+                <div class="bg-rose-50 border border-rose-200 p-5 rounded-2xl text-xs md:text-sm text-slate-800 leading-relaxed">
+                    <h4 class="font-extrabold text-rose-950 mb-1.5 flex items-center gap-1.5">
+                        <i class="fa-solid fa-leaf"></i> Kasus 1: Kompetisi Pasar Mangkuk Hijau "Kriya Lestari"
+                    </h4>
+                    <p>
+                        Kelompok Wirausaha Kelas 8 memproduksi Mangkuk Tempurung Kelapa berkualitas premium dengan biaya pokok produksi (HPP) Rp 8.000 per mangkuk karena memerlukan gergaji manual, kuas poles, dan pengerjaan yang teliti. Namun di pasar desa, mereka kalah bersaing dengan mangkuk plastik impor seharga Rp 3.000 per unit yang diproduksi massal di pabrik. Banyak warga meragukan nilai jual mangkuk batok yang dinilai terlalu mahal.
+                    </p>
+                    <div class="mt-4">
+                        <label class="block text-xs font-bold text-slate-900 mb-2">
+                            Pertanyaan 1: Rancanglah **dua strategi konkret** pemasaran berbasis narasi (storytelling) ramah lingkungan yang mampu meyakinkan pembeli modern agar rela membeli mangkuk batok Rp15.000 dibanding mangkuk plastik Rp3.000!
+                        </label>
+                        <textarea id="hots-q1" oninput="updateHotsState()" rows="3" class="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs md:text-sm text-slate-800 focus:outline-none focus:border-rose-600 resize-none shadow-inner" placeholder="Tulis analisis taktik wirausaha Anda di sini..."></textarea>
+                    </div>
+                </div>
+
+                <!-- STORY 2 -->
+                <div class="bg-rose-50 border border-rose-200 p-5 rounded-2xl text-xs md:text-sm text-slate-800 leading-relaxed">
+                    <h4 class="font-extrabold text-rose-950 mb-1.5 flex items-center gap-1.5">
+                        <i class="fa-solid fa-helmet-safety"></i> Kasus 2: Efisiensi vs Kesehatan Pengrajin
+                    </h4>
+                    <p>
+                        Untuk mengejar target kuantitas pengerjaan menjelang pameran akhir semester, tim produksi memotong langkah kerja amplas halus (grit 400) dan meniadakan penggunaan masker respirator agar proses pengerjaan batok berjalan lebih cepat. Hasilnya, produk terlihat berdebu, tepian potong sedikit kasar, dan beberapa anggota tim produksi mengalami batuk dan sesak napas setelah bekerja di ruangan kriya.
+                    </p>
+                    <div class="mt-4">
+                        <label class="block text-xs font-bold text-slate-900 mb-2">
+                            Pertanyaan 2: Dari sudut pandang kriya dan keselamatan kerja (K3), analisis mengapa keputusan memotong langkah kerja amplas halus dan melepaskan respirator merupakan kegagalan kualitas & keselamatan kerja yang fatal? Hubungkan dengan kandungan alami tempurung kelapa!
+                        </label>
+                        <textarea id="hots-q2" oninput="updateHotsState()" rows="3" class="w-full bg-white border border-slate-300 rounded-xl p-3 text-xs md:text-sm text-slate-800 focus:outline-none focus:border-rose-600 resize-none shadow-inner" placeholder="Tulis argumen kritis analisis K3 Anda di sini..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Model Answers Display -->
+            <div id="hots-answers-key" class="hidden bg-stone-100 p-5 rounded-2xl border-2 border-stone-300 mt-6 space-y-4 text-xs leading-relaxed">
+                <h4 class="font-extrabold text-amber-950 text-sm flex items-center gap-1">👩&zwj;🏫 Umpan Balik Guru (Saran Jawaban Ibu Ula):</h4>
+                <div class="space-y-3 text-slate-700">
+                    <p><strong>Ulasan Kasus 1:</strong> 1) Edukasi produk non-toxic (aman bagi makanan panas dibanding plastik), 2) Menjual keunikan visual dekorasi serat alami kriya yang bernilai estetik tinggi bagi usaha kafe modern, dan 3) Pemasaran sistem bundle dengan menyisipkan cerita aksi peduli lingkungan.</p>
+                    <p><strong>Ulasan Kasus 2:</strong> Peniadaan pengamplasan grit 400 menghasilkan produk yang berbahaya bagi pembeli karena berisiko melukai bibir dengan serat batok yang tajam. Selain itu, debu kelapa tua kaya akan mikroselulosa keras yang jika terhirup di ruang tanpa respirator dapat memicu kerusakan paru-paru secara permanen.</p>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="mt-8 pt-6 border-t border-rose-100 flex justify-between flex-wrap gap-4">
+                <button onclick="AudioSynth.playClick(); changeScreen('dashboard')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold py-3 px-6 rounded-xl shadow border transition transform active:scale-95 text-xs">
+                    <i class="fa-solid fa-arrow-left"></i> Kembali ke Menu Utama
+                </button>
+                <div class="flex gap-2">
+                    <button id="show-answer-btn" onclick="toggleHotsAnswers()" class="bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold py-3 px-4 rounded-xl shadow border border-amber-300 transition text-xs">
+                        Lihat Umpan Balik Guru
+                    </button>
+                    <button onclick="saveHotsAnswers()" class="bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-3.5 px-6 rounded-xl shadow-lg transition transform active:scale-95 text-xs">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Jawaban
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-amber-950 text-stone-300 py-4 text-center text-xs border-t border-amber-900">
+        <p>&copy; 2026 Pembelajaran Prakarya & Kewirausahaan SMP Kelas VIII. Optimal untuk Interactive Flat Panel (IFP).</p>
+    </footer>
+
+    <script>
+        // Fullscreen API implementation
+        function toggleFullscreen() {
+            const fsBtn = document.getElementById('fs-icon');
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen()
+                    .then(() => {
+                        fsBtn.className = "fa-solid fa-compress text-base";
+                        showToast("Layar penuh aktif!", "📺");
+                    })
+                    .catch(err => {
+                        showToast("Gagal mengaktifkan Layar Penuh: " + err.message, "⚠️");
+                    });
+            } else {
+                document.exitFullscreen();
+                fsBtn.className = "fa-solid fa-expand text-base";
+                showToast("Layar penuh dinonaktifkan", "📺");
+            }
+        }
+
+        // Screen switching logic
+        function changeScreen(screenName) {
+            const screens = ['welcome', 'dashboard', 'tujuan', 'materi', 'petualangan', 'sumatif', 'hots'];
+            screens.forEach(s => {
+                const el = document.getElementById('screen-' + s);
+                if (el) el.classList.add('hidden');
+            });
+
+            const activeScreen = document.getElementById('screen-' + screenName);
+            if (activeScreen) {
+                activeScreen.classList.remove('hidden');
+                state.currentScreen = screenName;
+                saveToStorage();
+            }
+
+            const header = document.getElementById('global-header');
+            if (screenName === 'welcome') {
+                header.classList.add('hidden');
+            } else {
+                header.classList.remove('hidden');
+                updateGlobalHeaderUI();
+            }
+        }
+
+        // Avatar configuration
+        function selectAvatar(button, avatarChar) {
+            AudioSynth.playClick();
+            document.querySelectorAll('.avatar-option').forEach(btn => {
+                btn.classList.remove('border-amber-500', 'bg-amber-100/80', 'scale-105');
+                btn.classList.add('border-transparent', 'bg-white');
+            });
+            button.classList.add('border-amber-500', 'bg-amber-100/80', 'scale-105');
+            button.classList.remove('border-transparent', 'bg-white');
+            state.playerAvatar = avatarChar;
+        }
+
+        // Welcome screen Start
+        function startGame() {
+            const nameInput = document.getElementById('input-player-name').value.trim();
+            const schoolInput = document.getElementById('input-player-school').value.trim();
+            
+            if (nameInput === "" || schoolInput === "") {
+                AudioSynth.playError();
+                const nEl = document.getElementById('input-player-name');
+                const sEl = document.getElementById('input-player-school');
+                if(nameInput === "") nEl.classList.add('animate-shake', 'border-red-500');
+                if(schoolInput === "") sEl.classList.add('animate-shake', 'border-red-500');
+                
+                showToast("⚠️ Silakan lengkapi Nama dan Asal Sekolah!", "❌");
+                setTimeout(() => {
+                    nEl.classList.remove('animate-shake', 'border-red-500');
+                    sEl.classList.remove('animate-shake', 'border-red-500');
+                }, 1000);
+                return;
+            }
+
+            state.playerName = nameInput;
+            state.playerSchool = schoolInput;
+            AudioSynth.playSuccess();
+            showToast(`Mari mulai petualangan, ${state.playerName}!`, "🚀");
+            changeScreen('dashboard');
+        }
+
+        // Custom toast helper
+        function showToast(message, icon = "💡") {
+            const toast = document.getElementById('custom-toast');
+            document.getElementById('toast-icon').innerText = icon;
+            document.getElementById('toast-message').innerText = message;
+            
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 3000);
+        }
+
+        // Global UI bindings updates
+        function updateGlobalHeaderUI() {
+            document.getElementById('header-avatar').innerText = state.playerAvatar;
+            document.getElementById('header-player-name').innerText = `Halo, ${state.playerName}!`;
+            document.getElementById('header-player-school').innerText = state.playerSchool;
+
+            document.getElementById('dashboard-user-avatar').innerText = state.playerAvatar;
+            document.getElementById('dashboard-user-name').innerText = state.playerName;
+            document.getElementById('dashboard-user-school').innerText = state.playerSchool;
+
+            // Calculate completed
+            let completedCount = 0;
+            const lvls = ['lvl1', 'lvl2', 'lvl3'];
+            const modes = ['mudah', 'sedang', 'sulit'];
+            lvls.forEach(l => {
+                modes.forEach(m => {
+                    if (state.progress[l][m]) completedCount++;
+                });
+            });
+
+            const percent = Math.round((completedCount / 9) * 100);
+            document.getElementById('progress-percent').innerText = `${percent}%`;
+            document.getElementById('progress-bar-fill').style.width = `${percent}%`;
+            document.getElementById('map-progress-ratio').innerText = `${completedCount} / 9 Selesai`;
+            document.getElementById('badge-game-progress').innerText = `${completedCount}/9 Sukses`;
+
+            updateAdventureMapLocks();
+        }
+
+        // Material tab switcher
+        function switchTab(tabName) {
+            const tabs = ['karakter', 'produksi', 'usaha'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}-btn`);
+                const content = document.getElementById(`content-${t}`);
+                if (t === tabName) {
+                    btn.className = "flex-1 md:flex-initial text-xs md:text-sm font-bold px-4 py-2.5 rounded-lg bg-amber-800 text-white shadow-md transition";
+                    content.classList.remove('hidden');
+                } else {
+                    btn.className = "flex-1 md:flex-initial text-xs md:text-sm font-bold px-4 py-2.5 rounded-lg text-slate-700 hover:text-amber-900 transition";
+                    content.classList.add('hidden');
+                }
+            });
+        }
+    </script>
+
+    <script>
+        let activeLevel = 1;
+        let activeDifficulty = 'mudah';
+        let levelAnswerSelection = '';
+
+        // Open specific game modal
+        function openGameModal(lvl, diff) {
+            AudioSynth.playClick();
+            activeLevel = lvl;
+            activeDifficulty = diff;
+            levelAnswerSelection = '';
+            
+            const badge = document.getElementById('modal-level-badge');
+            const title = document.getElementById('modal-game-title');
+            const body = document.getElementById('modal-game-body');
+            
+            badge.innerText = `LEVEL ${lvl} - ${diff.toUpperCase()}`;
+            body.innerHTML = '';
+
+            if (lvl === 1) {
+                if (diff === 'mudah') {
+                    title.innerText = "Ciri Fisik Kelapa Unggul";
+                    body.innerHTML = `
+                        <p class="text-xs text-slate-600 mb-3 leading-relaxed">Pilihlah karakteristik fisik dari batok kelapa yang paling cocok sebagai bahan utama kriya bernilai tinggi:</p>
+                        <div class="space-y-2.5">
+                            <button onclick="selectGameAns(this, 'A')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">A. Batok kelapa hijau, serat halus lunak, bersuara meredam.</button>
+                            <button onclick="selectGameAns(this, 'B')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">B. Batok kelapa tua kecokelatan tebal, kering keras, bersuara nyaring.</button>
+                            <button onclick="selectGameAns(this, 'C')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">C. Batok kelapa gading muda, tipis rapuh, permukaan keriput.</button>
+                        </div>
+                    `;
+                } else if (diff === 'sedang') {
+                    title.innerText = "Kategori Bahan Keras Alam";
+                    body.innerHTML = `
+                        <p class="text-xs text-slate-600 mb-3 leading-relaxed">Manakah pengelompokan di bawah ini yang seluruhnya tergolong sebagai **Bahan Keras Alam** murni?</p>
+                        <div class="space-y-2.5">
+                            <button onclick="selectGameAns(this, 'A')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">A. Tempurung Kelapa, Bambu Tua, Kayu Jati, Rotan.</button>
+                            <button onclick="selectGameAns(this, 'B')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">B. Kaca Solder, Plastik Poliester, Timah, Tempurung Kelapa.</button>
+                            <button onclick="selectGameAns(this, 'C')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">C. Kerang Mutiara, Fiberglas, Alumunium, Bambu.</button>
+                        </div>
+                    `;
+                } else if (diff === 'sulit') {
+                    title.innerText = "Kandungan Lignin Batok";
+                    body.innerHTML = `
+                        <p class="text-xs text-slate-600 mb-3 leading-relaxed">Mengapa tempurung kelapa tua sangat kokoh, tahan pembusukan air, dan tahan serangan rayap alami?</p>
+                        <div class="space-y-2.5">
+                            <button onclick="selectGameAns(this, 'A')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">A. Batok kelapa mengandung kadar selulosa air tinggi yang melunakkan kayu.</button>
+                            <button onclick="selectGameAns(this, 'B')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">B. Batok kelapa memiliki zat pati karbohidrat melimpah.</button>
+                            <button onclick="selectGameAns(this, 'C')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">C. Batok kelapa mengandung kadar lignin dan zat tanin tinggi yang mengeraskan dinding sel.</button>
+                        </div>
+                    `;
+                }
+            } else if (lvl === 2) {
+                if (diff === 'mudah') {
+                    title.innerText = "Urutan Pemotongan Batok";
+                    body.innerHTML = `
+                        <p class="text-xs text-slate-600 mb-3 leading-relaxed">Ketuk urutan langkah di bawah ini untuk mengurutkan tahapan kriya secara berurutan:</p>
+                        <div id="drag-container" class="space-y-2">
+                            <div data-step="3" class="p-3 bg-stone-50 border border-slate-300 rounded-xl text-xs font-bold cursor-pointer hover:bg-amber-50 flex items-center gap-2">
+                                <span class="bg-amber-200 px-2 py-0.5 rounded text-[10px]">C</span> 3. Pengolesan minyak kelapa alami agar serat kayu berkilau.
+                            </div>
+                            <div data-step="1" class="p-3 bg-stone-50 border border-slate-300 rounded-xl text-xs font-bold cursor-pointer hover:bg-amber-50 flex items-center gap-2">
+                                <span class="bg-amber-200 px-2 py-0.5 rounded text-[10px]">A</span> 1. Pembersihan serabut kasar luar batok dengan amplas grit 150.
+                            </div>
+                            <div data-step="2" class="p-3 bg-stone-50 border border-slate-300 rounded-xl text-xs font-bold cursor-pointer hover:bg-amber-50 flex items-center gap-2">
+                                <span class="bg-amber-200 px-2 py-0.5 rounded text-[10px]">B</span> 2. Pemotongan bentuk lingkaran wadah menggunakan gergaji besi hacksaw.
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-emerald-700 font-bold mt-2">Ketuk baris pilihan untuk mengatur ulang urutan ke baris terbawah.</p>
+                    `;
+                    setupSortableEvents();
+                } else if (diff === 'sedang') {
+                    title.innerText = "Finishing Food-Grade Aman";
+                    body.innerHTML = `
+                        <p class="text-xs text-slate-600 mb-3 leading-relaxed">Manakah bahan pelapis finishing yang paling aman dan ramah pangan (food-grade) untuk mangkuk tempurung kelapa?</p>
+                        <div class="space-y-2.5">
+                            <button onclick="selectGameAns(this, 'A')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">A. Cat epoxy kimiawi mengkilap tinggi.</button>
+                            <button onclick="selectGameAns(this, 'B')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">B. Minyak kelapa alami (coconut oil) atau bees wax alami.</button>
+                            <button onclick="selectGameAns(this, 'C')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">C. Plitur kayu berbasis tiner kimiawi.</button>
+                        </div>
+                    `;
+                } else if (diff === 'sulit') {
+                    title.innerText = "Bahaya Debu Batok (K3)";
+                    body.innerHTML = `
+                        <p class="text-xs text-slate-600 mb-3 leading-relaxed">Mengapa penggunaan masker debu atau respirator sangat krusial saat mengamplas tempurung kelapa?</p>
+                        <div class="space-y-2.5">
+                            <button onclick="selectGameAns(this, 'A')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">A. Debu batok mengandung partikel mikro tajam (silika & lignin) yang dapat melukai paru-paru jika terhirup.</button>
+                            <button onclick="selectGameAns(this, 'B')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">B. Masker hanya untuk melindungi bibir agar tidak terkena benturan kayu.</button>
+                            <button onclick="selectGameAns(this, 'C')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">C. Debu batok kelapa langsung menguap mengilang dalam udara tanpa bekas.</button>
+                        </div>
+                    `;
+                }
+            } else if (lvl === 3) {
+                if (diff === 'mudah') {
+                    title.innerText = "Harga Pokok Produksi (HPP)";
+                    body.innerHTML = `
+                        <p class="text-xs text-slate-600 mb-3 leading-relaxed">Tentukan Harga Pokok Produksi (HPP) per mangkuk jika rincian biayanya sebagai berikut:<br>
+                        - Pembelian 1 Batok kelapa: Rp2.000<br>
+                        - Amplas & Wax Poles: Rp3.000<br>
+                        - Jasa pengrajin per unit: Rp4.000</p>
+                        <div class="space-y-2.5">
+                            <button onclick="selectGameAns(this, 'A')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">A. Rp 5.000 per unit</button>
+                            <button onclick="selectGameAns(this, 'B')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">B. Rp 9.000 per unit</button>
+                            <button onclick="selectGameAns(this, 'C')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">C. Rp 11.000 per unit</button>
+                        </div>
+                    `;
+                } else if (diff === 'sedang') {
+                    title.innerText = "Analisis Break Even Point (BEP)";
+                    body.innerHTML = `
+                        <p class="text-xs text-slate-600 mb-3 leading-relaxed">Jika total biaya tetap produksi mangkuk adalah Rp100.000, biaya variabel Rp5.000/mangkuk, dan harga jual Rp10.000/mangkuk. Berapa mangkuk yang harus terjual agar mencapai titik impas (BEP)?</p>
+                        <div class="space-y-2.5">
+                            <button onclick="selectGameAns(this, 'A')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">A. 10 mangkuk</button>
+                            <button onclick="selectGameAns(this, 'B')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">B. 20 mangkuk</button>
+                            <button onclick="selectGameAns(this, 'C')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">C. 50 mangkuk</button>
+                        </div>
+                    `;
+                } else if (diff === 'sulit') {
+                    title.innerText = "Strategi Eco-Friendly Premium";
+                    body.innerHTML = `
+                        <p class="text-xs text-slate-600 mb-3 leading-relaxed">Produk mangkuk kelapa tim Anda dihargai Rp20.000, sedangkan plastik sejenis di pasar berharga Rp3.000. Strategi apa yang paling ampuh menembus pasar premium?</p>
+                        <div class="space-y-2.5">
+                            <button onclick="selectGameAns(this, 'A')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">A. Mengurangi proses pengamplasan agar biaya produksi setara mangkuk plastik.</button>
+                            <button onclick="selectGameAns(this, 'B')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">B. Menawarkan narasi kelestarian lingkungan, kemitraan kafe estetik, serta kemasan kertas daur ulang.</button>
+                            <button onclick="selectGameAns(this, 'C')" class="w-full text-left p-3.5 border-2 border-slate-200 hover:border-amber-400 rounded-xl text-xs font-bold transition">C. Menjual rugi seharga Rp2.000 per unit demi merebut minat warga desa.</button>
+                        </div>
+                    `;
+                }
+            }
+
+            document.getElementById('game-modal').classList.remove('hidden');
+        }
+
+        function closeGameModal() {
+            document.getElementById('game-modal').classList.add('hidden');
+            levelAnswerSelection = '';
+        }
+
+        // Handle selected game answer inside popup modal
+        function selectGameAns(button, value) {
+            AudioSynth.playClick();
+            const parent = button.parentNode;
+            parent.querySelectorAll('button').forEach(btn => {
+                btn.classList.remove('border-emerald-600', 'bg-emerald-50', 'text-emerald-950');
+                btn.classList.add('border-slate-200');
+            });
+            button.classList.add('border-emerald-600', 'bg-emerald-50', 'text-emerald-950');
+            button.classList.remove('border-slate-200');
+            levelAnswerSelection = value;
+        }
+
+        // Sortable click handler for Level 2 Mudah
+        function setupSortableEvents() {
+            const container = document.getElementById('drag-container');
+            const items = container.querySelectorAll('div');
+            items.forEach(item => {
+                item.addEventListener('click', function() {
+                    AudioSynth.playClick();
+                    container.appendChild(this); // Send to bottom of stack on click
+                });
+            });
+        }
+
+        // Validate selected answer
+        function checkAnswer() {
+            let isCorrect = false;
+
+            if (activeLevel === 1) {
+                if (activeDifficulty === 'mudah' && levelAnswerSelection === 'B') isCorrect = true;
+                if (activeDifficulty === 'sedang' && levelAnswerSelection === 'A') isCorrect = true;
+                if (activeDifficulty === 'sulit' && levelAnswerSelection === 'C') isCorrect = true;
+            } else if (activeLevel === 2) {
+                if (activeDifficulty === 'mudah') {
+                    const container = document.getElementById('drag-container');
+                    const currentOrder = Array.from(container.children).map(child => child.getAttribute('data-step')).join('');
+                    if (currentOrder === "123") isCorrect = true;
+                }
+                if (activeDifficulty === 'sedang' && levelAnswerSelection === 'B') isCorrect = true;
+                if (activeDifficulty === 'sulit' && levelAnswerSelection === 'A') isCorrect = true;
+            } else if (activeLevel === 3) {
+                if (activeDifficulty === 'mudah' && levelAnswerSelection === 'B') isCorrect = true;
+                if (activeDifficulty === 'sedang' && levelAnswerSelection === 'B') isCorrect = true;
+                if (activeDifficulty === 'sulit' && levelAnswerSelection === 'B') isCorrect = true;
+            }
+
+            if (isCorrect) {
+                AudioSynth.playSuccess();
+                showToast("🎉 Jawaban Anda Benar! Sempurna!", "✅");
+                state.progress[`lvl${activeLevel}`][activeDifficulty] = true;
+                saveToStorage();
+                closeGameModal();
+                updateGlobalHeaderUI();
+                checkAdventureFinish();
+            } else {
+                AudioSynth.playError();
+                showToast("❌ Jawaban Kurang Tepat, Silakan Coba Lagi!", "⚠️");
+            }
+        }
+
+        // Update levels locked/unlocked state
+        function updateAdventureMapLocks() {
+            const p = state.progress;
+            
+            const l1m = document.getElementById('btn-lvl1-mudah');
+            const l1s = document.getElementById('btn-lvl1-sedang');
+            const l1su = document.getElementById('btn-lvl1-sulit');
+
+            const l2m = document.getElementById('btn-lvl2-mudah');
+            const l2s = document.getElementById('btn-lvl2-sedang');
+            const l2su = document.getElementById('btn-lvl2-sulit');
+
+            const l3m = document.getElementById('btn-lvl3-mudah');
+            const l3s = document.getElementById('btn-lvl3-sedang');
+            const l3su = document.getElementById('btn-lvl3-sulit');
+
+            // Level 1 Mudah Completed
+            if (p.lvl1.mudah) {
+                l1m.className = "w-full bg-emerald-100 border-2 border-emerald-500 text-emerald-800 font-bold py-3 px-4 rounded-xl shadow-sm text-xs flex justify-between items-center";
+                document.getElementById('chk-lvl1-mudah').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>';
+                unlockBtn(l1s, 1, 'sedang');
+            }
+            
+            // Level 1 Sedang Completed
+            if (p.lvl1.sedang) {
+                l1s.className = "w-full bg-emerald-100 border-2 border-emerald-500 text-emerald-800 font-bold py-3 px-4 rounded-xl shadow-sm text-xs flex justify-between items-center";
+                document.getElementById('chk-lvl1-sedang').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>';
+                unlockBtn(l1su, 1, 'sulit');
+            }
+
+            // Level 1 Sulit Completed
+            if (p.lvl1.sulit) {
+                l1su.className = "w-full bg-emerald-100 border-2 border-emerald-500 text-emerald-800 font-bold py-3 px-4 rounded-xl shadow-sm text-xs flex justify-between items-center";
+                document.getElementById('chk-lvl1-sulit').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>';
+                unlockBtn(l2m, 2, 'mudah');
+            }
+
+            // Level 2 Mudah Completed
+            if (p.lvl2.mudah) {
+                l2m.className = "w-full bg-emerald-100 border-2 border-emerald-500 text-emerald-800 font-bold py-3 px-4 rounded-xl shadow-sm text-xs flex justify-between items-center";
+                document.getElementById('chk-lvl2-mudah').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>';
+                unlockBtn(l2s, 2, 'sedang');
+            }
+
+            // Level 2 Sedang Completed
+            if (p.lvl2.sedang) {
+                l2s.className = "w-full bg-emerald-100 border-2 border-emerald-500 text-emerald-800 font-bold py-3 px-4 rounded-xl shadow-sm text-xs flex justify-between items-center";
+                document.getElementById('chk-lvl2-sedang').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>';
+                unlockBtn(l2su, 2, 'sulit');
+            }
+
+            // Level 2 Sulit Completed
+            if (p.lvl2.sulit) {
+                l2su.className = "w-full bg-emerald-100 border-2 border-emerald-500 text-emerald-800 font-bold py-3 px-4 rounded-xl shadow-sm text-xs flex justify-between items-center";
+                document.getElementById('chk-lvl2-sulit').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>';
+                unlockBtn(l3m, 3, 'mudah');
+            }
+
+            // Level 3 Mudah Completed
+            if (p.lvl3.mudah) {
+                l3m.className = "w-full bg-emerald-100 border-2 border-emerald-500 text-emerald-800 font-bold py-3 px-4 rounded-xl shadow-sm text-xs flex justify-between items-center";
+                document.getElementById('chk-lvl3-mudah').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>';
+                unlockBtn(l3s, 3, 'sedang');
+            }
+
+            // Level 3 Sedang Completed
+            if (p.lvl3.sedang) {
+                l3s.className = "w-full bg-emerald-100 border-2 border-emerald-500 text-emerald-800 font-bold py-3 px-4 rounded-xl shadow-sm text-xs flex justify-between items-center";
+                document.getElementById('chk-lvl3-sedang').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>';
+                unlockBtn(l3su, 3, 'sulit');
+            }
+
+            // Level 3 Sulit Completed
+            if (p.lvl3.sulit) {
+                l3su.className = "w-full bg-emerald-100 border-2 border-emerald-500 text-emerald-800 font-bold py-3 px-4 rounded-xl shadow-sm text-xs flex justify-between items-center";
+                document.getElementById('chk-lvl3-sulit').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>';
+            }
+        }
+
+        // Button unlocking helper
+        function unlockBtn(btnElement, lvl, mode) {
+            btnElement.disabled = false;
+            btnElement.className = "w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow transition text-xs flex justify-between items-center";
+            
+            const badgeId = `chk-lvl${lvl}-${mode}`;
+            const elementBadge = document.getElementById(badgeId);
+            if (elementBadge && elementBadge.innerHTML.includes("lock")) {
+                elementBadge.innerHTML = `<i class="fa-regular fa-circle-question"></i>`;
+            }
+        }
+
+        // Check if all levels are completed to trigger award
+        function checkAdventureFinish() {
+            let finishedAll = true;
+            const lvls = ['lvl1', 'lvl2', 'lvl3'];
+            const modes = ['mudah', 'sedang', 'sulit'];
+            lvls.forEach(l => {
+                modes.forEach(m => {
+                    if (!state.progress[l][m]) finishedAll = false;
+                });
+            });
+
+            if (finishedAll) {
+                document.getElementById('game-completed-card').classList.remove('hidden');
+                AudioSynth.playUnlock();
+            }
+        }
+
+        // Reset progress function
+        function resetProgress() {
+            AudioSynth.playTone(180, 'sine', 0.3);
+            if (confirm("Apakah Anda yakin ingin menyetel ulang seluruh data progres petualangan, rencana proyek, dan jawaban HOTS Anda?")) {
+                state.progress = {
+                    lvl1: { mudah: false, sedang: false, sulit: false },
+                    lvl2: { mudah: false, sedang: false, sulit: false },
+                    lvl3: { mudah: false, sedang: false, sulit: false }
+                };
+                state.hotsAnswers = { ans1: "", ans2: "" };
+                state.projectData = { namaKriya: "", alatBahan: "", langkah: "", pemasaran: "" };
+                saveToStorage();
+                
+                // Clear fields
+                document.getElementById('proj-name').value = "";
+                document.getElementById('proj-tools').value = "";
+                document.getElementById('proj-steps').value = "";
+                document.getElementById('proj-marketing').value = "";
+                document.getElementById('hots-q1').value = "";
+                document.getElementById('hots-q2').value = "";
+
+                // Reset Locks
+                const modes = ['mudah', 'sedang', 'sulit'];
+                for(let i=1; i<=3; i++) {
+                    modes.forEach(m => {
+                        const bId = `btn-lvl${i}-${m}`;
+                        const badgeId = `chk-lvl${i}-${m}`;
+                        const btn = document.getElementById(bId);
+                        const badge = document.getElementById(badgeId);
+                        if (i === 1 && m === 'mudah') {
+                            btn.disabled = false;
+                            btn.className = "w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow transition text-xs flex justify-between items-center";
+                            badge.innerHTML = `<i class="fa-regular fa-circle-question"></i>`;
+                        } else {
+                            btn.disabled = true;
+                            btn.className = "w-full bg-slate-300 text-slate-600 font-bold py-3 px-4 rounded-xl text-xs flex justify-between items-center cursor-not-allowed";
+                            badge.innerHTML = `<i class="fa-solid fa-lock"></i>`;
+                        }
+                    });
+                }
+
+                document.getElementById('game-completed-card').classList.add('hidden');
+                updateGlobalHeaderUI();
+                changeScreen('welcome');
+                showToast("Progres berhasil disetel ulang!", "🔄");
+            }
+        }
+    </script>
+
+    <script>
+        // Update Project State
+        function updateProjectState() {
+            state.projectData.namaKriya = document.getElementById('proj-name').value;
+            state.projectData.alatBahan = document.getElementById('proj-tools').value;
+            state.projectData.langkah = document.getElementById('proj-steps').value;
+            state.projectData.pemasaran = document.getElementById('proj-marketing').value;
+            saveToStorage();
+        }
+
+        // Save summative and trigger audio
+        function saveAndToastProject() {
+            AudioSynth.playSuccess();
+            updateProjectState();
+            showToast("Perencanaan proyek berhasil disimpan!", "💾");
+        }
+
+        // Copy Project output to clipboard
+        function copyProjectToClipboard() {
+            AudioSynth.playClick();
+            const payload = `=== RENCANA PROYEK KRIYA TEMPURUNG KELAPA ===\n` +
+                            `Nama Lengkap: ${state.playerName}\n` +
+                            `Asal Sekolah: ${state.playerSchool}\n` +
+                            `Nama Produk: ${state.projectData.namaKriya || "belum diisi"}\n` +
+                            `Alat & Bahan K3: ${state.projectData.alatBahan || "belum diisi"}\n` +
+                            `Langkah Kerja: ${state.projectData.langkah || "belum diisi"}\n` +
+                            `Rencana Pemasaran: ${state.projectData.pemasaran || "belum diisi"}\n` +
+                            `==============================================`;
+            
+            // Textarea workaround for sandboxed iframes
+            const el = document.createElement('textarea');
+            el.value = payload;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            showToast("Rencana proyek berhasil disalin!", "📋");
+        }
+
+        // Update HOTS Input State
+        function updateHotsState() {
+            state.hotsAnswers.ans1 = document.getElementById('hots-q1').value;
+            state.hotsAnswers.ans2 = document.getElementById('hots-q2').value;
+            saveToStorage();
+        }
+
+        // Save HOTS responses
+        function saveHotsAnswers() {
+            AudioSynth.playSuccess();
+            updateHotsState();
+            showToast("Analisis Jawaban HOTS Anda berhasil disimpan!", "💾");
+        }
+
+        // Toggle Key Answers overlay
+        function toggleHotsAnswers() {
+            AudioSynth.playClick();
+            const panel = document.getElementById('hots-answers-key');
+            const btn = document.getElementById('show-answer-btn');
+            if (panel.classList.contains('hidden')) {
+                panel.classList.remove('hidden');
+                btn.innerText = "Sembunyikan Umpan Balik";
+            } else {
+                panel.classList.add('hidden');
+                btn.innerText = "Lihat Umpan Balik Guru";
+            }
+        }
+
+        // On window load trigger
+        window.onload = function() {
+            // Restore saved inputs
+            if (state.playerName !== "Siswa Hebat") {
+                document.getElementById('input-player-name').value = state.playerName;
+            }
+            if (state.playerSchool !== "SMP Negeri Jaya") {
+                document.getElementById('input-player-school').value = state.playerSchool;
+            }
+            
+            document.getElementById('proj-name').value = state.projectData.namaKriya || "";
+            document.getElementById('proj-tools').value = state.projectData.alatBahan || "";
+            document.getElementById('proj-steps').value = state.projectData.langkah || "";
+            document.getElementById('proj-marketing').value = state.projectData.pemasaran || "";
+            
+            document.getElementById('hots-q1').value = state.hotsAnswers.ans1 || "";
+            document.getElementById('hots-q2').value = state.hotsAnswers.ans2 || "";
+
+            // If player has configured, skip direct welcome redirect
+            if (state.playerName !== "Siswa Hebat" && state.currentScreen !== "welcome") {
+                changeScreen(state.currentScreen);
+            } else {
+                changeScreen('welcome');
+            }
+        }
+    </script>
+</body>
+</html>
